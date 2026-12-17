@@ -9,7 +9,7 @@ from trueup.queries.status import read_status
 
 
 def require_web_token(request: Request) -> None:
-    # 아무나 부르면 잠들어야 할 서버와 DB가 계속 깨어 있어 무료 한도를 넘길 수 있다
+    # 아무나 부르면 잠들어야 할 DB가 계속 깨어 있어 무료 한도를 넘길 수 있다
     require_bearer(request, request.app.state.settings.web_token)
 
 
