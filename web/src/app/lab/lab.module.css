@@ -1,0 +1,7 @@
+.intro { max-width: 46em; padding: 8px 0 14px; font-size: 15px; }
+.row { align-items: flex-start; }
+.table { min-width: 0; table-layout: auto; }
+.methods li { padding: 10px 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.methods strong { display: block; font-weight: 600; color: var(--text); }
+.caveat { padding-top: 12px; font-size: 13px; color: var(--muted); }
+.table th { white-space: nowrap; }
