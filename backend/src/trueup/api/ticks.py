@@ -1,10 +1,10 @@
-import hmac
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
 from sqlalchemy import func, select
 
+from trueup.api.auth import require_bearer
 from trueup.api.responses import ApiError, ok
 from trueup.db import session_factory
 from trueup.engine.queue import start_tick
@@ -14,10 +14,7 @@ MAX_BIGINT = 2**63 - 1
 
 
 def require_tick_token(request: Request) -> None:
-    expected = "Bearer " + request.app.state.settings.tick_token.get_secret_value()
-    given = request.headers.get("Authorization", "")
-    if not hmac.compare_digest(given.encode(), expected.encode()):
-        raise ApiError(401, "AUTH_TOKEN_INVALID", "토큰이 올바르지 않습니다")
+    require_bearer(request, request.app.state.settings.tick_token)
 
 
 router = APIRouter(prefix="/api/v1/ticks", dependencies=[Depends(require_tick_token)])

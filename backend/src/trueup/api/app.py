@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from starlette.exceptions import HTTPException
 
-from trueup.api import ticks
+from trueup.api import status, ticks
 from trueup.api.responses import ApiError, fail, ok
 from trueup.config import Settings, get_settings
 from trueup.db import session_factory
@@ -40,6 +40,7 @@ def create_app(settings: Settings | None = None, worker: Worker | None = None) -
     app.state.settings = settings
     app.state.worker = worker or build_worker(settings)
     app.include_router(ticks.router)
+    app.include_router(status.router)
     app.add_api_route("/health", lambda: ok({"status": "ok"}), methods=["GET", "HEAD"])
     app.add_api_route("/ready", _ready, methods=["GET"])
     app.middleware("http")(_trace_and_log)

@@ -33,3 +33,10 @@ def test_plain_postgres_url_uses_psycopg_driver():
 
 def test_secrets_are_not_in_repr():
     assert "x" * 32 not in repr(Settings(**REQUIRED))
+
+
+def test_web_token_is_optional_but_not_short(monkeypatch):
+    monkeypatch.delenv("WEB_TOKEN")
+    assert Settings(web_token="", **REQUIRED).web_token is None
+    with pytest.raises(ValidationError, match="web_token"):
+        Settings(web_token="short", **REQUIRED)
