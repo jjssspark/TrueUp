@@ -1,0 +1,160 @@
+{
+  "services": [
+    {
+      "slug": "onque",
+      "name": "OnQue",
+      "url": "https://onque-frontend.vercel.app",
+      "repo": "jjssspark/OnQue",
+      "checks": [
+        {
+          "slug": "home",
+          "name": "첫 화면",
+          "kind": "http",
+          "interval_seconds": 3600,
+          "config": {
+            "url": "https://onque-frontend.vercel.app",
+            "must_contain": "OnQue"
+          }
+        },
+        {
+          "slug": "api",
+          "name": "서버",
+          "kind": "http",
+          "interval_seconds": 21600,
+          "config": {
+            "url": "https://onque-backend-la7e.onrender.com/",
+            "must_contain": "OnQue"
+          }
+        },
+        {
+          "slug": "deploy-web",
+          "name": "화면 배포",
+          "kind": "deploy_lag",
+          "interval_seconds": 3600,
+          "config": {
+            "repo": "jjssspark/OnQue",
+            "environment": "Production"
+          }
+        },
+        {
+          "slug": "deploy-api",
+          "name": "서버 배포",
+          "kind": "deploy_lag",
+          "interval_seconds": 3600,
+          "config": {
+            "repo": "jjssspark/OnQue",
+            "environment": "main - onque-backend"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "zoner",
+      "name": "Zoner",
+      "url": "https://zoner-one.vercel.app",
+      "repo": "jjssspark/Zoner",
+      "checks": [
+        {
+          "slug": "home",
+          "name": "첫 화면",
+          "kind": "http",
+          "interval_seconds": 3600,
+          "config": {
+            "url": "https://zoner-one.vercel.app",
+            "must_contain": "Zoner"
+          }
+        },
+        {
+          "slug": "deploy-web",
+          "name": "화면 배포",
+          "kind": "deploy_lag",
+          "interval_seconds": 3600,
+          "config": {
+            "repo": "jjssspark/Zoner",
+            "environment": "Production"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "tripmate",
+      "name": "TripMate",
+      "url": "https://tripgather.netlify.app",
+      "checks": [
+        {
+          "slug": "home",
+          "name": "첫 화면",
+          "kind": "http",
+          "interval_seconds": 3600,
+          "config": {
+            "url": "https://tripgather.netlify.app",
+            "must_contain": "TripMate"
+          }
+        },
+        {
+          "slug": "ai-plan",
+          "name": "AI 일정 만들기",
+          "kind": "json_rule",
+          "interval_seconds": 86400,
+          "config": {
+            "url": "https://tripgather.netlify.app/api/generate-plan",
+            "json": {
+              "destination": "부산",
+              "startDate": "2026-01-10",
+              "endDate": "2026-01-11"
+            },
+            "slow_ms": 30000,
+            "rules": [
+              {
+                "path": "planContent",
+                "op": "not_empty",
+                "on_fail": "down"
+              },
+              {
+                "path": "narrationDegraded",
+                "op": "eq",
+                "value": false,
+                "on_fail": "degraded"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "slug": "profile",
+      "name": "프로필 사이트",
+      "url": "https://jjssspark.github.io",
+      "repo": "jjssspark/jjssspark.github.io",
+      "checks": [
+        {
+          "slug": "home",
+          "name": "첫 화면",
+          "kind": "http",
+          "interval_seconds": 3600,
+          "config": {
+            "url": "https://jjssspark.github.io",
+            "must_contain": "Portfolio"
+          }
+        }
+      ]
+    },
+    {
+      "slug": "truthlens",
+      "name": "TruthLens",
+      "url": "https://port-0-truthlens-mscko82687e05bd3.sel3.cloudtype.app",
+      "repo": "jjssspark/TruthLens",
+      "checks": [
+        {
+          "slug": "home",
+          "name": "첫 화면",
+          "kind": "http",
+          "interval_seconds": 3600,
+          "config": {
+            "url": "https://port-0-truthlens-mscko82687e05bd3.sel3.cloudtype.app"
+          }
+        }
+      ]
+    }
+  ]
+}
