@@ -40,3 +40,12 @@ def test_web_token_is_optional_but_not_short(monkeypatch):
     assert Settings(web_token="", **REQUIRED).web_token is None
     with pytest.raises(ValidationError, match="web_token"):
         Settings(web_token="short", **REQUIRED)
+
+
+def test_refresher_needs_both_address_and_token():
+    from trueup.api.app import build_refresher
+
+    both = {"web_url": "https://example.com", "web_token": "w" * 32}
+    assert build_refresher(Settings(**both, **REQUIRED)) is not None
+    for missing in both:
+        assert build_refresher(Settings(**{**both, missing: ""}, **REQUIRED)) is None
