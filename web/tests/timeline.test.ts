@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buildCells, buildSlots, isStopped, runStats } from "@/lib/timeline";
+import { buildCells, buildSlots, isStopped, runStats, shouldRefresh } from "@/lib/timeline";
 import type { Check, StatusData } from "@/lib/types";
 import { makeCheck, makePoint, makePoints, makeStatus, slot } from "./fixtures";
 
@@ -88,8 +88,18 @@ test("6시간 주기 검사는 사이 칸과 빠진 칸이 notDue다", () => {
   expect(stateOf(data, NOW, 0).slice(-4)).toEqual(["missed", "ok", "ok", "ok"]);
 });
 
-test("실행은 됐는데 한 검사 결과만 없으면 notDue다", () => {
+test("실행은 됐는데 한 검사 결과만 없으면 결과 없음이다", () => {
   const checks = [makeCheck({ points: makePoints(24) }), makeCheck({ points: makePoints(24, [2]) })];
   const data = makeStatus({ services: [{ slug: "a", name: "A", checks }] });
-  expect(stateOf(data, NOW, 1).slice(-3)).toEqual(["notDue", "ok", "ok"]);
+  expect(stateOf(data, NOW, 1).slice(-3)).toEqual(["noResult", "ok", "ok"]);
+});
+
+test("열어 둔 화면은 새 결과가 나올 때가 되면 5분마다 다시 가져온다", () => {
+  const checked = "2026-12-17T12:00:00Z";
+  const loaded = at("12:00:30").getTime();
+  expect(shouldRefresh(checked, loaded, at("12:59:00"))).toBe(false);
+  expect(shouldRefresh(checked, loaded, at("13:01:00"))).toBe(true);
+  expect(shouldRefresh(checked, at("13:01:00").getTime(), at("13:05:00"))).toBe(false);
+  expect(shouldRefresh(checked, at("13:01:00").getTime(), at("13:06:00"))).toBe(true);
+  expect(shouldRefresh(null, loaded, at("12:06:00"))).toBe(true);
 });

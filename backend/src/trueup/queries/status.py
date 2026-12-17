@@ -43,7 +43,7 @@ def read_status(session: Session, now: datetime) -> dict[str, Any]:
                 "name": check.name,
                 "kind": check.kind,
                 "intervalSeconds": check.interval_seconds,
-                "latest": _latest(results[0]) if results else None,
+                "latest": _latest(check, results[0]) if results else None,
                 "isUnknownStreak": len(results) == UNKNOWN_STREAK
                 and all(r.status == Status.UNKNOWN for r in results),
                 "points": points[check.id],
@@ -159,15 +159,24 @@ def _expected(rule: Rule) -> str:
     }[rule.op]
 
 
-def _latest(result: CheckResult) -> dict[str, Any]:
+def _latest(check: Check, result: CheckResult) -> dict[str, Any]:
     return {
         "status": result.status,
         "reason": result.reason,
         "latencyMs": result.latency_ms,
         "wakeMs": result.wake_ms,
         "httpStatus": result.http_status,
+        "isDeployPending": _is_deploy_pending(check, result),
         "checkedAt": _iso(result.created_at),
     }
+
+
+def _is_deploy_pending(check: Check, result: CheckResult) -> bool:
+    """정상이지만 최신 커밋은 아직 배포 전. observed는 "main=abc deployed=def" 모양이다."""
+    if check.kind != "deploy_lag" or result.status != Status.OK or not result.observed:
+        return False
+    head, _, deployed = result.observed.partition(" deployed=")
+    return head.removeprefix("main=") != deployed
 
 
 def _last_run(session: Session) -> dict[str, Any] | None:

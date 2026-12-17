@@ -161,6 +161,7 @@
 .segment[data-state="down"] { background: var(--down); }
 .segment[data-state="unknown"] { background: var(--unknown); }
 .segment[data-state="missed"] { border: 1px dashed var(--muted); }
+.segment[data-state="noResult"] { background: #2b2f36; }
 .segment[data-state="notDue"]::after {
   content: "";
   position: absolute;

@@ -29,7 +29,7 @@ class WebRefresher:
                 client.get(f"{self._web_url}/").raise_for_status()
         except httpx.HTTPStatusError as error:
             self._warn(f"상태 코드 {error.response.status_code}")
-        except (httpx.HTTPError, httpx.InvalidURL) as error:
+        except Exception as error:  # 여기서 멈추면 워커까지 멈춘다
             self._warn(type(error).__name__)
 
     def _warn(self, reason: str) -> None:

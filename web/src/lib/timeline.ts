@@ -3,9 +3,13 @@ import type { Check, Point, Status, StatusData } from "./types";
 export const HOUR_MS = 3_600_000;
 export const SLOT_COUNT = 24;
 const STOPPED_AFTER_MS = 3 * HOUR_MS;
+const REFRESH_EVERY_MS = 5 * 60_000;
 
-/** notDue: 원래 검사할 시간이 아님. beforeStart: TrueUp을 켜기 전 */
-export type CellState = Status | "missed" | "notDue" | "beforeStart";
+/**
+ * missed: 실행 자체가 빠짐. noResult: 실행은 됐는데 이 검사 결과만 없음.
+ * notDue: 원래 검사할 시간이 아님. beforeStart: TrueUp을 켜기 전
+ */
+export type CellState = Status | "missed" | "noResult" | "notDue" | "beforeStart";
 
 export interface Cell {
   slotAt: string;
@@ -21,6 +25,12 @@ export interface RunStats {
 
 export function isStopped(lastCheckedAt: string | null, now: Date): boolean {
   return lastCheckedAt === null || now.getTime() - Date.parse(lastCheckedAt) > STOPPED_AFTER_MS;
+}
+
+/** 열어 둔 화면이 옛 결과만 보고 검사가 멈췄다고 하지 않도록, 새 결과가 나올 때쯤 다시 가져온다 */
+export function shouldRefresh(lastCheckedAt: string | null, fetchedAt: number, now: Date): boolean {
+  const isDue = lastCheckedAt === null || now.getTime() - Date.parse(lastCheckedAt) >= HOUR_MS;
+  return isDue && now.getTime() - fetchedAt >= REFRESH_EVERY_MS;
 }
 
 export function buildSlots(data: StatusData, now: Date): string[] {
@@ -57,8 +67,8 @@ export function buildCells(
     const point = points.get(slotAt) ?? null;
     if (point) return { slotAt, state: point.status, point };
     if (isBeforeStart(slotAt, data)) return { slotAt, state: "beforeStart", point };
-    const isMissed = isHourly && stats.missedSlots.includes(slotAt);
-    return { slotAt, state: isMissed ? "missed" : "notDue", point };
+    if (!isHourly) return { slotAt, state: "notDue", point };
+    return { slotAt, state: stats.missedSlots.includes(slotAt) ? "missed" : "noResult", point };
   });
 }
 

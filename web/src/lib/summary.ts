@@ -1,5 +1,5 @@
 import { formatElapsed, formatKst, STATUS_NAME } from "./format";
-import { HOUR_MS, isStopped, type RunStats } from "./timeline";
+import { HOUR_MS, isStopped, type RunStats, SLOT_COUNT } from "./timeline";
 import type { Check, Service, Status, StatusData } from "./types";
 
 const MAX_LOG = 8;
@@ -31,7 +31,7 @@ export interface CheckRow {
 /** 나쁜 검사를 위로 올린다. 나머지는 등록한 순서 그대로다 */
 export function checkRows(view: StatusData): CheckRow[] {
   const rank = ({ check }: CheckRow) =>
-    ({ down: 0, degraded: 1, unknown: 2, ok: 2 })[check.latest?.status ?? "ok"];
+    ({ down: 0, degraded: 1, unknown: 2, ok: 2 })[currentStatus(check) ?? "ok"];
   return view.services
     .flatMap((service) => service.checks.map((check) => ({ service, check })))
     .sort((a, b) => rank(a) - rank(b));
@@ -89,8 +89,7 @@ export function buildLog(view: StatusData, stats: RunStats, now: Date): LogEvent
     service.checks.flatMap((check) => statusChanges(service, check)),
   );
   const missed = missedGroups(stats.missedSlots).map((group): LogEvent => {
-    const text = group.length > 1 ? `예약 실행이 ${group.length}번 연속 빠짐` : "예약 실행이 빠짐";
-    return { at: group[0]!, text, tone: "down" };
+    return { at: group[0]!, text: `예약 실행이 ${missedText(group)}`, tone: "down" };
   });
   return [...changes, ...missed, ...runEvents(view)]
     .filter((event) => now.getTime() - Date.parse(event.at) <= 25 * HOUR_MS)
@@ -112,6 +111,11 @@ export function homeCheck(service: Service): Check | undefined {
   return service.checks.find((check) => check.slug === "home");
 }
 
+/** 확인 불가는 장애를 닫지 않는다. 열린 장애가 있으면 그 상태로 센다 */
+function currentStatus({ latest, incident }: Check): Status | undefined {
+  return latest?.status === "unknown" && incident ? incident.severity : latest?.status;
+}
+
 function isReachable(service: Service): boolean {
   return homeCheck(service)?.latest?.httpStatus === 200;
 }
@@ -123,7 +127,7 @@ function isHealthy(service: Service): boolean {
 function countTile(view: StatusData, status: "down" | "degraded", label: string): Tile {
   const names = view.services.flatMap((service) =>
     service.checks
-      .filter((check) => check.latest?.status === status)
+      .filter((check) => currentStatus(check) === status)
       .map((check) => `${service.name} ${check.name}`),
   );
   const rest = names.length - MAX_NAMES;
@@ -141,9 +145,10 @@ function countTile(view: StatusData, status: "down" | "degraded", label: string)
 function runsNote({ expected, missedSlots }: RunStats, now: Date): string {
   if (expected === 0) return "아직 실행 전";
   const last = missedGroups(missedSlots).at(-1);
-  if (!last) return "빠진 검사 없음";
+  if (!last) return "빠진 실행 없음";
+  if (last.length === SLOT_COUNT) return missedText(last);
   const since = formatKst(last[0]!, now);
-  if (last.length > 1) return `${since}부터 ${last.length}번 연속 빠짐`;
+  if (last.length > 1) return `${since}부터 ${missedText(last)}`;
   return missedSlots.length === 1 ? `${since} 예약 실행이 빠짐` : `${missedSlots.length}번 빠짐`;
 }
 
@@ -186,6 +191,12 @@ function statusChanges(service: Service, check: Check): LogEvent[] {
     const text = `${service.name} ${check.name}: ${change}`;
     return [{ at: point.checkedAt, text, tone: point.status }];
   });
+}
+
+function missedText(group: string[]): string {
+  // 화면은 24시간만 보므로 그 전에 언제부터 빠졌는지는 알 수 없다
+  if (group.length === SLOT_COUNT) return "24시간 내내 빠짐";
+  return group.length > 1 ? `${group.length}번 연속 빠짐` : "빠짐";
 }
 
 function missedGroups(slots: string[]): string[][] {

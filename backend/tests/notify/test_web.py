@@ -53,3 +53,8 @@ def test_unreachable_web_is_only_logged(caplog, url):
     with caplog.at_level(logging.DEBUG):
         WebRefresher(url, TOKEN).refresh()
     assert "화면 갱신" in caplog.text and TOKEN not in caplog.text
+
+
+def test_token_that_cannot_be_sent_is_only_logged(server, caplog):
+    WebRefresher(server.url, "한글" * 20).refresh()
+    assert server.requests == [] and "화면 갱신" in caplog.text and "한글" not in caplog.text

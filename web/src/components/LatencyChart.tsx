@@ -49,7 +49,7 @@ export function LatencyChart({ services, slots, now, stopped, hovered, showTip, 
   }
 
   const aside = excluded.length > 0 && (
-    <span className={styles.note}>고장이라 뺌: {excluded.map((s) => s.name).join(", ")}</span>
+    <span className={styles.note}>지금 고장: {excluded.map((s) => s.name).join(", ")}</span>
   );
   return (
     <Panel title="첫 화면 응답 시간" aside={aside} className={styles.wide}>

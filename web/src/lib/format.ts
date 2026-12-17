@@ -42,11 +42,11 @@ export function formatMs(ms: number | null): string {
 export function checkValue({ kind, latest }: Check): string {
   if (latest === null) return "없음";
   if (kind === "deploy_lag") {
-    if (latest.status === "ok") return "최신";
+    if (latest.status === "ok") return latest.isDeployPending ? "대기 중" : "최신";
     return latest.status === "degraded" ? "다름" : "모름";
   }
   if (latest.status === "down") return latest.httpStatus?.toString() ?? "없음";
-  return formatMs(latest.wakeMs ?? latest.latencyMs);
+  return formatMs(latest.status === "ok" ? (latest.wakeMs ?? latest.latencyMs) : latest.latencyMs);
 }
 
 export function checkReason({ kind, latest, isUnknownStreak, incident }: Check): string {
@@ -56,7 +56,7 @@ export function checkReason({ kind, latest, isUnknownStreak, incident }: Check):
     const { name, expected, actual } = incident.evidence;
     return `${name} 값이 ${actual} (기준: ${expected})`;
   }
-  if (latest.status !== "ok") return latest.reason;
+  if (latest.status !== "ok" || latest.isDeployPending) return latest.reason;
   return latest.wakeMs === null ? "" : "자다 깨는 데 걸린 시간";
 }
 

@@ -73,7 +73,7 @@ web/
     "slug": "onque", "name": "OnQue",
     "checks": [{
       "slug": "home", "name": "첫 화면", "kind": "http", "intervalSeconds": 3600,
-      "latest": { "status": "ok", "reason": "…", "latencyMs": 280, "wakeMs": null, "httpStatus": 200, "checkedAt": "…Z" },  // 없으면 null
+      "latest": { "status": "ok", "reason": "…", "latencyMs": 280, "wakeMs": null, "httpStatus": 200, "isDeployPending": false, "checkedAt": "…Z" },  // 없으면 null
       "isUnknownStreak": false,   // 최근 3번이 모두 unknown
       "points": [{ "slotAt": "…Z", "status": "ok", "latencyMs": 280, "wakeMs": null, "checkedAt": "…Z" }],  // 최근 25시간, 오래된 순
       "incident": { "severity": "down", "openedAt": "…Z", "reason": "…", "evidence": { "name": "status_code", "expected": "200", "actual": "404" } }  // 열린 것만. 없으면 null
@@ -201,7 +201,7 @@ test("페이지와 자바스크립트에 토큰이 없다", …)              //
 - Produces (모두 순수 함수. 현재 시각은 항상 `now: Date`로 받는다):
 
 ```ts
-type CellState = Status | "missed" | "notDue" | "beforeStart"
+type CellState = Status | "missed" | "noResult" | "notDue" | "beforeStart"
 interface Cell { slotAt: string; state: CellState; point: Point | null }
 interface RunStats { done: number; expected: number; missedSlots: string[] }
 interface Tile { key: string; label: string; value: string; unit: string; note: string; tone: "normal" | "down" | "degraded" | "stale" }
@@ -224,7 +224,7 @@ checkValue(check: Check): string            // deploy_lag는 최신/다름/모�
 정한 것:
 - 시간 칸의 기준은 API가 준 `currentSlotAt`이다. 예약 시각 17분을 화면 코드에 또 적지 않는다. 여기서 1시간씩 앞뒤로 만든다
 - 마지막 칸은 예약 시각에서 60분이 지났거나 결과가 이미 있는 칸이다. 이번 시간 검사가 아직 안 왔으면 그 칸은 만들지 않는다
-- 어떤 검사든 결과가 하나라도 있는 칸은 "실행됨"이다. 실행되지 않은 칸은 1시간 주기 검사에서만 `missed`, 실행됐는데 이 검사 결과만 없거나 주기가 더 길면 `notDue`
+- 어떤 검사든 결과가 하나라도 있는 칸은 "실행됨"이다. 실행되지 않은 칸은 1시간 주기 검사에서만 `missed`, 실행됐는데 이 검사 결과만 없으면 `noResult`(화면에는 "결과 없음"), 주기가 더 길면 `notDue`
 - `startedSlotAt`보다 앞은 `beforeStart`이고 `expected`에서 뺀다
 - `lastCheckedAt`이 null이면 멈춘 것으로 본다
 - 타일은 순서대로 고장, 주의, 접속됨(`home` 검사의 상태 코드가 200), 제대로 됨(모든 검사의 최신 결과가 ok), 24시간 검사 실행, 마지막 실행. 멈췄으면 앞 4개는 `stale`에 "21:28 기준. 지금은 모름", 마지막은 "마지막 검사 / 5시간 12분 전"

@@ -35,7 +35,9 @@ test("검사 종류에 맞는 값을 고른다", () => {
   expect(value("http", { status: "down", httpStatus: 404 })).toBe("404");
   expect(value("http", { status: "down", httpStatus: null, latencyMs: null })).toBe("없음");
   expect(value("http", { wakeMs: 51_240 })).toBe("51초");
+  expect(value("http", { status: "degraded", wakeMs: 51_240, latencyMs: 12_000 })).toBe("12초");
   expect(value("deploy_lag", { status: "ok" })).toBe("최신");
+  expect(value("deploy_lag", { status: "ok", isDeployPending: true })).toBe("대기 중");
   expect(value("deploy_lag", { status: "degraded" })).toBe("다름");
   expect(value("deploy_lag", { status: "unknown" })).toBe("모름");
   expect(checkValue(makeCheck({ latest: null }))).toBe("없음");
@@ -63,6 +65,10 @@ test("정상이면 이유를 비우고, 깨는 시간은 설명한다", () => {
   expect(checkReason(makeCheck())).toBe("");
   expect(checkReason(makeCheck({ latest: makeLatest({ wakeMs: 51_000 }) }))).toBe(
     "자다 깨는 데 걸린 시간",
+  );
+  const pending = makeLatest({ isDeployPending: true, reason: "새 커밋이 배포되기를 기다리는 중" });
+  expect(checkReason(makeCheck({ kind: "deploy_lag", latest: pending }))).toBe(
+    "새 커밋이 배포되기를 기다리는 중",
   );
   expect(checkReason(makeCheck({ latest: null }))).toBe("아직 검사 안 함");
   const unknown = { latest: makeLatest({ status: "unknown", reason: "한도" }) } as const;

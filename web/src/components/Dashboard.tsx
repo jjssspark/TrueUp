@@ -1,11 +1,14 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useSyncExternalStore } from "react";
+import { shouldRefresh } from "@/lib/timeline";
 import type { StatusData } from "@/lib/types";
 import { DashboardView } from "./DashboardView";
 
 const CLOCK_STEP_MS = 30_000;
 const SITE_PARAM = "site";
+let fetchedAt = 0;
 const siteListeners = new Set<() => void>();
 
 /**
@@ -13,9 +16,28 @@ const siteListeners = new Set<() => void>();
  * 검사가 멈췄는지 다시 계산한다.
  */
 export function Dashboard({ data }: { data: StatusData }) {
+  useFreshData(data.lastCheckedAt);
   const now = useSyncExternalStore(subscribeClock, readClock, () => Date.parse(data.generatedAt));
   const site = useSyncExternalStore(subscribeSite, readSite, () => null);
   return <DashboardView data={data} now={new Date(now)} site={site} onSiteChange={writeSite} />;
+}
+
+function useFreshData(lastCheckedAt: string | null): void {
+  const router = useRouter();
+  useEffect(() => {
+    function refreshIfDue() {
+      const now = new Date();
+      if (!shouldRefresh(lastCheckedAt, fetchedAt, now)) return;
+      fetchedAt = now.getTime();
+      router.refresh();
+    }
+    const timer = setInterval(refreshIfDue, CLOCK_STEP_MS);
+    document.addEventListener("visibilitychange", refreshIfDue);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshIfDue);
+    };
+  }, [lastCheckedAt, router]);
 }
 
 function subscribeClock(onChange: () => void): () => void {

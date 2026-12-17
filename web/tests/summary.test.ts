@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buildLog, buildTiles, filterSite, latencyScale } from "@/lib/summary";
+import { buildLog, buildTiles, checkRows, filterSite, latencyScale } from "@/lib/summary";
 import { buildSlots, runStats } from "@/lib/timeline";
 import type { StatusData } from "@/lib/types";
 import { makeCheck, makeLatest, makePoint, makePoints, makeStatus } from "./fixtures";
@@ -131,4 +131,34 @@ test("그래프 눈금은 최댓값을 덮는다", () => {
   expect(latencyScale([1040]).max).toBe(1200);
   expect(latencyScale([1200]).max).toBe(1200);
   expect(latencyScale([31_000]).max).toBe(40_000);
+});
+
+test("장애가 열린 채 확인 불가가 오면 고장으로 계속 센다", () => {
+  const incident = {
+    severity: "down" as const,
+    openedAt: "2026-12-17T08:00:00Z",
+    reason: "404",
+    evidence: null,
+  };
+  const broken = makeCheck({ latest: makeLatest({ status: "unknown" }), incident });
+  const view = makeStatus({
+    services: [
+      { slug: "a", name: "A", checks: [makeCheck()] },
+      { slug: "b", name: "B", checks: [broken] },
+    ],
+  });
+  const down = tiles(view).down!;
+  expect([down.value, down.note, down.tone]).toEqual(["1", "B 첫 화면", "down"]);
+  expect(checkRows(view)[0]!.service.name).toBe("B");
+});
+
+test("24시간 내내 빠졌으면 시작 시각을 지어내지 않는다", () => {
+  const view = makeStatus({
+    services: [{ slug: "a", name: "A", checks: [makeCheck({ points: [] })] }],
+  });
+  const stats = runStats(view, buildSlots(view, LATER));
+  expect(buildTiles(view, stats, LATER).find((t) => t.key === "runs")!.note).toBe(
+    "24시간 내내 빠짐",
+  );
+  expect(log(view, LATER)).toContain("예약 실행이 24시간 내내 빠짐");
 });

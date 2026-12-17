@@ -12,6 +12,7 @@ export function makeCheck(overrides: Partial<Check> = {}): Check {
       latencyMs: 280,
       wakeMs: null,
       httpStatus: 200,
+      isDeployPending: false,
       checkedAt: "2026-12-17T12:18:00Z",
     },
     isUnknownStreak: false,

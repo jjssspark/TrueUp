@@ -14,6 +14,8 @@ export interface LatestResult {
   latencyMs: number | null;
   wakeMs: number | null;
   httpStatus: number | null;
+  /** 새 커밋이 배포되기를 기다리는 중. 아직 주의는 아니다 */
+  isDeployPending: boolean;
   checkedAt: string;
 }
 

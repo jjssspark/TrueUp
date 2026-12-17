@@ -219,3 +219,20 @@ def test_config_never_leaks(client, sessions):
     response = client.get("/api/v1/status", headers=AUTH)
     assert response.status_code == 200 and "narrationDegraded" in response.text
     assert "do-not-leak" not in response.text and "config" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("kind", "status", "observed", "expected"),
+    [
+        ("deploy_lag", "ok", "main=aaaaaaa deployed=bbbbbbb", True),
+        ("deploy_lag", "ok", "main=aaaaaaa deployed=none", True),
+        ("deploy_lag", "ok", "main=aaaaaaa deployed=aaaaaaa", False),
+        ("deploy_lag", "degraded", "main=aaaaaaa deployed=bbbbbbb", False),
+        ("deploy_lag", "ok", None, False),
+        ("json_rule", "ok", "main=aaaaaaa deployed=bbbbbbb", False),
+    ],
+)
+def test_waiting_for_deploy_is_not_shown_as_latest(db, kind, status, observed, expected):
+    check = make_check(db, kind=kind)
+    add_result(db, check, utc("05:17:30"), status, observed=observed)
+    assert only_check(db)["latest"]["isDeployPending"] is expected

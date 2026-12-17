@@ -49,5 +49,6 @@ def probe_json_rule(config: JsonRuleConfig, deps: ProbeDeps) -> Outcome:
     outcome = replace(evaluate_rules(payload, config.rules), **measured)
     if outcome.status == Status.OK and reply.elapsed_ms > config.slow_ms:
         reason = f"응답이 {reply.elapsed_ms / 1000:.1f}초 걸림 (기준: {config.slow_ms / 1000:g}초)"
-        return replace(outcome, status=Status.DEGRADED, reason=reason)
+        # 통과한 규칙의 값을 남기면 화면이 그 규칙을 장애 원인으로 보여준다
+        return replace(outcome, status=Status.DEGRADED, reason=reason, observed=None)
     return outcome

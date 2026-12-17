@@ -102,7 +102,7 @@ test("고장일 때의 응답 시간은 그래프에 그리지 않는다", () =>
   const html = render({ latest: DOWN, points: [makePoint(0, { status: "down" })] });
   const panel = section(html, "첫 화면 응답 시간");
   expect(panel).toContain("그릴 응답 시간이 없음");
-  expect(panel).toContain("고장이라 뺌: OnQue");
+  expect(panel).toContain("지금 고장: OnQue");
 });
 
 test("깨는 시간 패널은 깬 기록이 있을 때만 나온다", () => {

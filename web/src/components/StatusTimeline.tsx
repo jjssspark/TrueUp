@@ -7,10 +7,11 @@ import { Crosshair, slotAtPointer, TimeAxis, tipSide } from "./TimeAxis";
 
 const ROW_HEIGHT = 26;
 const MIN_LABEL_CELLS = 3;
-const LEGEND: CellState[] = ["ok", "degraded", "down", "unknown", "missed"];
+const LEGEND: CellState[] = ["ok", "degraded", "down", "unknown", "missed", "noResult"];
 const STATE_NAME: Record<CellState, string> = {
   ...STATUS_NAME,
   missed: "검사 빠짐",
+  noResult: "결과 없음",
   notDue: "검사할 시간 아님",
   beforeStart: "TrueUp을 켜기 전",
 };
