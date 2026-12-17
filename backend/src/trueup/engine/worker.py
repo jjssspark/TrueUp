@@ -1,8 +1,10 @@
 import logging
 import threading
+from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 
 from pydantic import ValidationError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session, sessionmaker
 
 from trueup.domain.status import Outcome, Status
@@ -14,6 +16,7 @@ from trueup.probes.registry import ProbeDeps, run_probe
 
 logger = logging.getLogger(__name__)
 MAX_ATTEMPTS = 3
+DB_RETRY_DELAYS = (1, 5)
 
 
 class Worker:
@@ -81,16 +84,29 @@ class Worker:
                 _, running = wait(running, return_when=FIRST_COMPLETED)
 
     def _claim(self) -> ClaimedJob | None:
+        return self._in_transaction(lambda session: claim_job(session, self._deps.now()))
+
+    def _in_transaction[T](self, work: Callable[[Session], T]) -> T:
+        """연결이 잠깐 끊긴 것 때문에 한 시간치 검사를 잃지 않도록 몇 번 다시 한다."""
+        for delay in DB_RETRY_DELAYS:
+            try:
+                with self._sessions.begin() as session:
+                    return work(session)
+            except DBAPIError as error:
+                logger.warning(
+                    "DB 작업을 다시 시도함: %s", type(error).__name__, extra={"event": "db.retry"}
+                )
+                self._deps.sleep(delay)
         with self._sessions.begin() as session:
-            return claim_job(session, self._deps.now())
+            return work(session)
 
     def _process(self, claimed: ClaimedJob) -> None:
         try:
-            with self._sessions() as session:
-                check = session.get_one(Check, claimed.check_id)
+            check = self._in_transaction(lambda s: s.get_one(Check, claimed.check_id))
             outcome = self._probe(check, claimed.attempt)
-            with self._sessions.begin() as session:
-                is_saved = record(session, claimed, outcome, self._deps.now())
+            is_saved = self._in_transaction(
+                lambda session: record(session, claimed, outcome, self._deps.now())
+            )
         except Exception:
             # 점유 시간이 지나면 다음 tick이 다시 실행한다
             logger.exception("검사 결과 저장 실패", extra={"event": "job.failed"})
@@ -119,7 +135,5 @@ class Worker:
     def _clean_up(self) -> None:
         with self._sessions() as session:
             send_pending(session, self._sender, self._deps.now())
-        with self._sessions.begin() as session:
-            delete_old_records(session, self._deps.now())
-        with self._sessions.begin() as session:
-            finish_tick_if_done(session, self._deps.now())
+        self._in_transaction(lambda session: delete_old_records(session, self._deps.now()))
+        self._in_transaction(lambda session: finish_tick_if_done(session, self._deps.now()))

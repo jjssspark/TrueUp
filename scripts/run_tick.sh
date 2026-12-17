@@ -42,6 +42,10 @@ deadline=$((SECONDS + FINISH_LIMIT_SECONDS))
 while true; do
   code="$(call GET "/api/v1/ticks/$tick_id")"
   if [ "$code" = 200 ] && [ "$(jq -r '.data.finished' "$body" 2>/dev/null)" = true ]; then
+    unknown="$(jq -r '.data.unknownCount // 0' "$body")"
+    unsent="$(jq -r '.data.unsentAlertCount // 0' "$body")"
+    [ "$unknown" != 0 ] && echo "::warning::확인하지 못한 검사가 ${unknown}개 있음"
+    [ "$unsent" != 0 ] && fail "보내지 못한 알림이 ${unsent}개 있음. 디스코드 설정을 확인할 것"
     echo "끝남"
     exit 0
   fi

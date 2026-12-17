@@ -9,6 +9,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from trueup.db import session_factory
+from trueup.domain.schedule import latest_slot
 from trueup.logging import configure_logging
 from trueup.models import Check, Service
 from trueup.probes.registry import parse_config
@@ -66,7 +67,7 @@ def apply_seed(session: Session, data: dict[str, Any], now: datetime) -> None:
                 select(Check).where(Check.service_id == service.id, Check.slug == entry.slug)
             )
             if check is None:
-                check = Check(service_id=service.id, slug=entry.slug, next_run_at=now)
+                check = Check(service_id=service.id, slug=entry.slug, next_run_at=latest_slot(now))
                 session.add(check)
             check.name, check.kind, check.config = entry.name, entry.kind, entry.config
             check.interval_seconds, check.is_enabled = entry.interval_seconds, True

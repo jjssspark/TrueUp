@@ -183,3 +183,27 @@ def test_alert_is_sent(sessions):
     assert len(sender.messages) == 1
     with sessions() as db:
         assert db.scalar(select(Notification.sent_at)) is not None
+
+
+@pytest.mark.parametrize("name", ["claim_job", "record", "delete_old_records"])
+def test_one_database_blip_loses_nothing(sessions, monkeypatch, name):
+    from sqlalchemy.exc import OperationalError
+
+    from trueup.engine import worker as module
+
+    seed(sessions, services=4)
+    tick_id = tick(sessions)
+    original, failures = getattr(module, name), [1]
+
+    def flaky(*args):
+        if failures:
+            failures.pop()
+            raise OperationalError("SELECT 1", None, Exception("connection lost"))
+        return original(*args)
+
+    monkeypatch.setattr(module, name, flaky)
+    worker = make_worker(sessions, SlowHttp(0))
+    worker.start()
+    assert worker.join(10)
+    assert len(results(sessions)) == 4
+    assert finished(sessions, tick_id)

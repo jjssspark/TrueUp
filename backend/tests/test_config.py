@@ -16,6 +16,12 @@ def test_tick_token_must_be_at_least_32_chars():
         Settings(**{**REQUIRED, "tick_token": "short"})
 
 
+def test_production_requires_alert_address():
+    with pytest.raises(ValidationError, match="discord_webhook_url"):
+        Settings(environment="production", **REQUIRED)
+    Settings(environment="production", discord_webhook_url="https://example.com/x", **REQUIRED)
+
+
 def test_empty_optional_secret_is_none():
     assert Settings(discord_webhook_url="", **REQUIRED).discord_webhook_url is None
 

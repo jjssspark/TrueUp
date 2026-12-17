@@ -11,6 +11,7 @@ from trueup.probes.safe_http import ProbeError
 GITHUB_API = "https://api.github.com"
 GITHUB_TIMEOUT = 10
 RECENT_DEPLOYMENTS = 10
+RECENT_COMMITS = 50
 
 
 class DeployLagConfig(ProbeConfig):
@@ -34,25 +35,41 @@ def probe_deploy_lag(config: DeployLagConfig, deps: ProbeDeps) -> Outcome:
 def _compare(config: DeployLagConfig, deps: ProbeDeps) -> Outcome:
     repo = f"/repos/{config.repo}"
     try:
-        head = _get(deps, f"{repo}/commits/{quote(config.branch, safe='')}")
-        head_sha = head["sha"]
-        head_date = datetime.fromisoformat(head["commit"]["committer"]["date"])
+        branch = quote(config.branch, safe="")
+        commits = _get(deps, f"{repo}/commits?sha={branch}&per_page={RECENT_COMMITS}")
+        head_sha = commits[0]["sha"]
         query = f"environment={quote(config.environment, safe='')}&per_page={RECENT_DEPLOYMENTS}"
         deployments = _get(deps, f"{repo}/deployments?{query}")
         if not deployments:
             return Outcome(Status.UNKNOWN, f"'{config.environment}' 배포 기록이 없음")
         deployed_sha = _latest_success(deps, repo, deployments)
-    except (KeyError, TypeError, ValueError) as error:
+        waiting_since = _oldest_undeployed_date(commits, deployed_sha)
+    except (KeyError, IndexError, TypeError, ValueError) as error:
         raise _GitHubUnavailable("예상과 다른 응답") from error
 
     observed = f"main={head_sha[:7]} deployed={(deployed_sha or 'none')[:7]}"
-    if deployed_sha == head_sha:
+    if waiting_since is None:
         return Outcome(Status.OK, "최신 커밋이 배포됨", observed=observed)
-    if deps.now() - head_date <= timedelta(seconds=config.grace_seconds):
+    if deps.now() - waiting_since <= timedelta(seconds=config.grace_seconds):
         return Outcome(Status.OK, "새 커밋이 배포되기를 기다리는 중", observed=observed)
     shown = deployed_sha[:7] if deployed_sha else "성공한 배포 없음"
     reason = f"최신 커밋 {head_sha[:7]}이 아직 배포되지 않음 (배포된 것: {shown})"
     return Outcome(Status.DEGRADED, reason, observed=observed)
+
+
+def _oldest_undeployed_date(commits: list[dict], deployed_sha: str | None) -> datetime | None:
+    """배포 안 된 커밋 중 가장 먼저 main에 들어온 것의 시각.
+
+    최신 커밋 시각으로 재면, 배포가 깨져 있어도 새로 push할 때마다 정상으로 보인다.
+    첫 번째 부모만 따라가야 방금 합친 브랜치의 옛 커밋을 오래 밀린 것으로 세지 않는다.
+    """
+    by_sha = {commit["sha"]: commit for commit in commits}
+    current, oldest = commits[0], None
+    while current is not None and current["sha"] != deployed_sha:
+        oldest = datetime.fromisoformat(current["commit"]["committer"]["date"])
+        parents = current["parents"]
+        current = by_sha.get(parents[0]["sha"]) if parents else None
+    return oldest
 
 
 def _latest_success(deps: ProbeDeps, repo: str, deployments: list[dict]) -> str | None:

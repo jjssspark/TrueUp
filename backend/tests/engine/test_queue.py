@@ -1,3 +1,4 @@
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
@@ -6,7 +7,7 @@ from sqlalchemy import func, select
 
 from factories import NOW, make_check, make_service
 from trueup.engine.queue import claim_job, finish_job, finish_tick_if_done, start_tick
-from trueup.models import Check, Job, Tick
+from trueup.models import Check, CheckResult, Job, Tick
 
 HOUR = timedelta(hours=1)
 AFTER_LEASE = NOW + timedelta(seconds=301)
@@ -149,3 +150,29 @@ def test_tick_without_due_checks_is_already_finished(sessions):
     seed(sessions, next_run_at=NOW + HOUR)
     started = tick(sessions)
     assert started.job_count == 0 and started.finished_at == NOW
+
+
+def test_check_with_unfinished_job_does_not_get_another(sessions):
+    seed(sessions)
+    for hour in range(5):
+        tick(sessions, NOW + hour * HOUR)
+    assert count_jobs(sessions) == 1
+    with sessions() as db:
+        assert db.scalar(select(Check.next_run_at)) == NOW + 5 * HOUR
+
+
+def test_tick_does_not_deadlock_with_a_job_being_saved(sessions):
+    seed(sessions, interval_seconds=3600)
+    tick(sessions)
+    claimed = claim(sessions)
+    with ThreadPoolExecutor(1) as pool, sessions.begin() as db:
+        assert finish_job(db, claimed, NOW)
+        waiting = pool.submit(tick, sessions, NOW + HOUR)
+        time.sleep(0.5)
+        db.add(
+            CheckResult(job_id=claimed.job_id, check_id=claimed.check_id, status="ok", reason="x")
+        )
+        db.flush()
+        db.commit()
+        # 방금 결과가 나온 검사라 이번 tick에서는 또 돌리지 않는다
+        assert waiting.result(5).job_count == 0

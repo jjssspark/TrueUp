@@ -29,9 +29,11 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def refuse_private_targets_in_production(self):
+    def check_production(self):
         if self.environment == "production" and self.allow_private_targets:
             raise ValueError("allow_private_targets는 production에서 켤 수 없습니다")
+        if self.environment == "production" and self.discord_webhook_url is None:
+            raise ValueError("production에는 discord_webhook_url이 있어야 합니다")
         return self
 
 

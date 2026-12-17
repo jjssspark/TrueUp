@@ -29,14 +29,18 @@ def start_tick(session: Session, now: datetime) -> Tick:
         select(Check)
         .where(Check.is_enabled, Check.next_run_at <= now + TOLERANCE)
         .order_by(Check.id)
-        .with_for_update()
+        # 저장 중인 결과가 검사 행을 참조하므로, 참조는 막지 않는 잠금을 써야 서로 기다리지 않는다
+        .with_for_update(key_share=True)
     ).all()
+    # 못 끝낸 작업이 남은 검사에 또 넣으면, 짧은 장애 한 번이 "2번 연속"으로 잡힌다
+    unfinished = set(session.scalars(select(Job.check_id).where(Job.status != "done")))
     for check in due:
-        session.execute(
-            insert(Job)
-            .values(tick_id=tick.id, check_id=check.id, scheduled_for=check.next_run_at)
-            .on_conflict_do_nothing(index_elements=["check_id", "scheduled_for"])
-        )
+        if check.id not in unfinished:
+            session.execute(
+                insert(Job)
+                .values(tick_id=tick.id, check_id=check.id, scheduled_for=check.next_run_at)
+                .on_conflict_do_nothing(index_elements=["check_id", "scheduled_for"])
+            )
         check.next_run_at = advance(check.next_run_at, check.interval_seconds, now)
     session.execute(update(Job).where(Job.status != "done").values(tick_id=tick.id))
     tick.job_count = session.scalar(

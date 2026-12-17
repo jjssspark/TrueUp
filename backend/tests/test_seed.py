@@ -67,3 +67,8 @@ def test_real_seed_file_is_valid(db):
     kinds = list(db.scalars(select(Check.kind)))
     assert kinds.count("deploy_lag") == 3
     assert kinds.count("json_rule") == 1
+
+
+def test_new_check_is_aligned_to_tick_time(db):
+    apply_seed(db, DATA, NOW.replace(minute=48))
+    assert db.scalar(select(Check.next_run_at)) == NOW

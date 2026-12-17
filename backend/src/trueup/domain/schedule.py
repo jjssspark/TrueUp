@@ -4,6 +4,16 @@ from datetime import datetime, timedelta
 TOLERANCE = timedelta(minutes=5)
 
 
+# .github/workflows/tick.yml의 예약 시각과 같아야 한다
+TICK_MINUTE = 17
+
+
+def latest_slot(now: datetime) -> datetime:
+    """가장 최근의 예약 시각. 여기에 맞추지 않으면 늦게 온 tick이 검사를 건너뛴다."""
+    slot = now.replace(minute=TICK_MINUTE, second=0, microsecond=0)
+    return slot if slot <= now else slot - timedelta(hours=1)
+
+
 def is_due(next_run_at: datetime, now: datetime) -> bool:
     return next_run_at <= now + TOLERANCE
 

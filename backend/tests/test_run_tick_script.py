@@ -63,8 +63,10 @@ def run():
 STARTED = (202, {"success": True, "data": {"tickId": "7", "jobCount": 2}, "error": None})
 
 
-def status(finished):
-    return (200, {"success": True, "data": {"tickId": "7", "finished": finished}, "error": None})
+def status(finished, unknown=0, unsent=0):
+    data = {"tickId": "7", "finished": finished}
+    data |= {"unknownCount": unknown, "unsentAlertCount": unsent}
+    return (200, {"success": True, "data": data, "error": None})
 
 
 def test_retries_until_server_wakes_and_waits_for_finish(run):
@@ -93,3 +95,13 @@ def test_unfinished_tick_fails(run):
 def test_strange_success_body_fails(run):
     done, _ = run([(202, "<html>loading</html>")])
     assert "::error::" in done.stdout and done.returncode == 1
+
+
+def test_unsent_alert_fails_so_github_sends_mail(run):
+    done, _ = run([STARTED], [status(True, unsent=2)])
+    assert "::error::" in done.stdout and done.returncode == 1
+
+
+def test_unknown_results_only_warn(run):
+    done, _ = run([STARTED], [status(True, unknown=3)])
+    assert "::warning::" in done.stdout and done.returncode == 0

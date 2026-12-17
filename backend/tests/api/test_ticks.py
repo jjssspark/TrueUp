@@ -7,12 +7,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from factories import make_check
+from factories import NOW, make_check
 from fakes import reply
 from trueup.api.app import create_app
 from trueup.config import get_settings
 from trueup.engine.worker import Worker
-from trueup.models import Job
+from trueup.models import CheckResult, Incident, Job, Notification
 from trueup.probes.registry import ProbeDeps
 
 AUTH = {"Authorization": "Bearer " + "t" * 40}
@@ -133,3 +133,19 @@ def test_log_line_is_json_with_trace_id():
     assert line["traceId"] == "abc" and line["event"] == "check.finished"
     assert line["message"] == "끝" and line["service"] == "trueup-api"
     assert line["timestamp"].endswith("Z")
+
+
+def test_tick_status_reports_unknown_results_and_unsent_alerts(client, sessions, worker, http):
+    http.gate.set()
+    with sessions.begin() as db:
+        check = make_check(db, config={"typo": 1}, next_run_at=datetime.now(UTC))
+        incident = Incident(check_id=check.id, severity="down", opened_at=NOW)
+        db.add(incident)
+        db.flush()
+        db.add(Notification(incident_id=incident.id, kind="opened", message="x"))
+    tick_id = client.post("/api/v1/ticks", headers=AUTH).json()["data"]["tickId"]
+    assert worker.join(10)
+    with sessions() as db:
+        assert db.scalar(select(CheckResult.status)) == "unknown"
+    data = client.get(f"/api/v1/ticks/{tick_id}", headers=AUTH).json()["data"]
+    assert (data["unknownCount"], data["unsentAlertCount"]) == (1, 1)

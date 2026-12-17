@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from trueup.api.responses import ApiError, ok
 from trueup.db import session_factory
 from trueup.engine.queue import start_tick
-from trueup.models import Job, Tick
+from trueup.models import CheckResult, Job, Notification, Tick
 
 MAX_BIGINT = 2**63 - 1
 
@@ -42,11 +42,22 @@ def read_tick(tick_id: Annotated[int, Path(ge=1)]):
             .select_from(Job)
             .where(Job.tick_id == tick.id, Job.status != "done")
         )
+        unknown = session.scalar(
+            select(func.count())
+            .select_from(CheckResult)
+            .join(Job, Job.id == CheckResult.job_id)
+            .where(Job.tick_id == tick.id, CheckResult.status == "unknown")
+        )
+        unsent = session.scalar(
+            select(func.count()).select_from(Notification).where(Notification.sent_at.is_(None))
+        )
     return ok(
         {
             "tickId": str(tick.id),
             "finished": tick.finished_at is not None,
             "jobCount": tick.job_count,
             "remaining": remaining,
+            "unknownCount": unknown,
+            "unsentAlertCount": unsent,
         }
     )

@@ -1,6 +1,8 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from trueup.domain.schedule import advance, is_due
+import pytest
+
+from trueup.domain.schedule import advance, is_due, latest_slot
 
 
 def at(hour, minute, second=0):
@@ -26,3 +28,21 @@ def test_early_run_moves_to_next_hour():
 def test_advanced_check_is_never_immediately_due():
     now = at(11, 13)
     assert not is_due(advance(at(10, 17), 3600, now), now)
+
+
+def test_latest_slot_is_the_last_17_minute_mark():
+    assert latest_slot(at(10, 40)) == at(10, 17)
+    assert latest_slot(at(10, 5)) == at(9, 17)
+
+
+@pytest.mark.parametrize("deployed_minute", range(0, 60, 6))
+def test_hourly_check_runs_every_hour_even_with_late_ticks(deployed_minute):
+    next_run_at = latest_slot(at(0, deployed_minute))
+    late_minutes = [1, 15, 3, 12, 0, 14, 2, 9, 15, 1, 7, 13]
+    runs = 0
+    for hour, late in enumerate(late_minutes, 1):
+        now = at(hour, 17) + timedelta(minutes=late)
+        if is_due(next_run_at, now):
+            runs += 1
+            next_run_at = advance(next_run_at, 3600, now)
+    assert runs == len(late_minutes)

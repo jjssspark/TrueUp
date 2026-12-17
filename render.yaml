@@ -18,3 +18,5 @@ services:
         sync: false
       - key: DISCORD_WEBHOOK_URL
         sync: false
+      - key: GITHUB_TOKEN
+        sync: false
