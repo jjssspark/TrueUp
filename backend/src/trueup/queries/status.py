@@ -50,10 +50,12 @@ def read_status(session: Session, now: datetime) -> dict[str, Any]:
                 "incident": _incident(session, check, incident) if incident else None,
             }
         )
+    started = session.scalar(select(func.min(Tick.created_at)))
     last_checked = max((r[0].created_at for r in recent.values() if r), default=None)
     return {
         "generatedAt": _iso(now),
-        "startedAt": _iso(session.scalar(select(func.min(Tick.created_at)))),
+        "currentSlotAt": _iso(latest_slot(now.astimezone(UTC))),
+        "startedSlotAt": _iso(_slot(started) if started else None),
         "lastCheckedAt": _iso(last_checked),
         "lastRun": _last_run(session),
         "services": list(services.values()),
@@ -84,7 +86,7 @@ def _points(session: Session, ids: list[int], now: datetime) -> dict[int, list[d
     by_slot: dict[int, dict[datetime, dict[str, Any]]] = defaultdict(dict)
     for result, tick_at in rows:
         # 결과 시각으로 칸을 정하면 오래 걸린 검사가 다음 시간으로 넘어간다
-        slot = latest_slot(tick_at.astimezone(UTC) + TOLERANCE)
+        slot = _slot(tick_at)
         by_slot[result.check_id][slot] = {
             "slotAt": _iso(slot),
             "status": result.status,
@@ -95,6 +97,10 @@ def _points(session: Session, ids: list[int], now: datetime) -> dict[int, list[d
     return defaultdict(
         list, {key: [slots[at] for at in sorted(slots)] for key, slots in by_slot.items()}
     )
+
+
+def _slot(tick_at: datetime) -> datetime:
+    return latest_slot(tick_at.astimezone(UTC) + TOLERANCE)
 
 
 def _open_incidents(session: Session, ids: list[int]) -> dict[int, Incident]:

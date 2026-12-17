@@ -79,7 +79,7 @@ def test_status_is_401_when_web_token_is_not_set():
 def test_empty_db_returns_nulls(client):
     data = client.get("/api/v1/status", headers=AUTH).json()["data"]
     assert data["services"] == []
-    assert data["startedAt"] is data["lastCheckedAt"] is data["lastRun"] is None
+    assert data["startedSlotAt"] is data["lastCheckedAt"] is data["lastRun"] is None
 
 
 def test_slow_job_stays_in_its_own_slot(db):
@@ -134,7 +134,8 @@ def test_summary_times_come_from_real_runs(db):
     db.add(Tick(job_count=0, created_at=utc("06:20:00"), finished_at=utc("06:20:00")))
     db.flush()
     data = read_status(db, NOW)
-    assert data["startedAt"] == "2026-12-17T03:17:30Z"
+    assert data["startedSlotAt"] == "2026-12-17T03:17:00Z"
+    assert data["currentSlotAt"] == "2026-12-17T06:17:00Z"
     assert data["lastCheckedAt"] == "2026-12-17T05:18:30Z"
     assert data["lastRun"] == {
         "startedAt": "2026-12-17T05:17:30Z",

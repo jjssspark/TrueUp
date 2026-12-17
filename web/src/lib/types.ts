@@ -49,7 +49,10 @@ export interface Service {
 
 export interface StatusData {
   generatedAt: string;
-  startedAt: string | null;
+  /** 지금 시각 바로 앞의 예약 시각. 시간 칸의 기준 */
+  currentSlotAt: string;
+  /** TrueUp이 처음 실행된 칸 */
+  startedSlotAt: string | null;
   lastCheckedAt: string | null;
   lastRun: { startedAt: string; finishedAt: string; jobCount: number } | null;
   services: Service[];

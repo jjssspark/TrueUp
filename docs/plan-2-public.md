@@ -65,7 +65,8 @@ web/
 ```jsonc
 {
   "generatedAt": "…Z",
-  "startedAt": "…Z",          // 가장 오래된 tick. 없으면 null
+  "currentSlotAt": "…Z",      // 지금 바로 앞의 예약 시각. 시간 칸의 기준
+  "startedSlotAt": "…Z",      // 가장 오래된 tick의 칸. 없으면 null
   "lastCheckedAt": "…Z",      // 켜진 검사의 가장 최근 결과 시각. 없으면 null
   "lastRun": { "startedAt": "…Z", "finishedAt": "…Z", "jobCount": 10 },  // 끝난 tick 중 작업이 1개 이상인 최근 것. 없으면 null
   "services": [{
@@ -208,7 +209,7 @@ interface LogEvent { at: string; text: string; tone: "ok" | "degraded" | "down" 
 
 isStopped(lastCheckedAt: string | null, now: Date): boolean
 buildSlots(data: StatusData, now: Date): string[]            // 24칸, 오래된 순
-buildCells(check: Check, slots: string[], data: StatusData): Cell[]
+buildCells(check: Check, slots: string[], data: StatusData, stats: RunStats): Cell[]
 runStats(data: StatusData, slots: string[]): RunStats
 filterSite(data: StatusData, site: string | null): StatusData // 없는 slug면 전체
 buildTiles(view: StatusData, stats: RunStats, now: Date): Tile[]
@@ -221,10 +222,10 @@ checkValue(check: Check): string            // deploy_lag는 최신/다름/모�
 ```
 
 정한 것:
-- 시간 칸의 기준은 API가 준 `slotAt`이다. 예약 시각 17분을 화면 코드에 또 적지 않는다. 가장 최근 `slotAt`에서 1시간씩 앞뒤로 만든다
+- 시간 칸의 기준은 API가 준 `currentSlotAt`이다. 예약 시각 17분을 화면 코드에 또 적지 않는다. 여기서 1시간씩 앞뒤로 만든다
 - 마지막 칸은 예약 시각에서 60분이 지났거나 결과가 이미 있는 칸이다. 이번 시간 검사가 아직 안 왔으면 그 칸은 만들지 않는다
 - 어떤 검사든 결과가 하나라도 있는 칸은 "실행됨"이다. 실행되지 않은 칸은 1시간 주기 검사에서만 `missed`, 실행됐는데 이 검사 결과만 없거나 주기가 더 길면 `notDue`
-- `startedAt`이 속한 칸보다 앞은 `beforeStart`이고 `expected`에서 뺀다
+- `startedSlotAt`보다 앞은 `beforeStart`이고 `expected`에서 뺀다
 - `lastCheckedAt`이 null이면 멈춘 것으로 본다
 - 타일은 순서대로 고장, 주의, 접속됨(`home` 검사의 상태 코드가 200), 제대로 됨(모든 검사의 최신 결과가 ok), 24시간 검사 실행, 마지막 실행. 멈췄으면 앞 4개는 `stale`에 "21:28 기준. 지금은 모름", 마지막은 "마지막 검사 / 5시간 12분 전"
 - 24시간 검사 실행은 사이트를 골라도 전체 기준이다. 그래서 `stats`는 거르기 전 데이터로 만든다
