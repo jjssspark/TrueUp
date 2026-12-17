@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: trueup-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -e .
+    startCommand: alembic upgrade head && python -m trueup.seed && python -m trueup
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: TICK_TOKEN
+        sync: false
+      - key: DISCORD_WEBHOOK_URL
+        sync: false

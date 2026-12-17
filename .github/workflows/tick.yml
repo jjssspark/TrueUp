@@ -1,0 +1,21 @@
+name: tick
+on:
+  schedule:
+    # 정각에는 예약이 몰려 밀리거나 빠지기 쉬워서 17분으로 잡았다
+    - cron: "17 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tick
+  cancel-in-progress: false
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/run_tick.sh
+        env:
+          TRUEUP_URL: ${{ vars.TRUEUP_URL }}
+          TICK_TOKEN: ${{ secrets.TICK_TOKEN }}
