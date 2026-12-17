@@ -1,0 +1,29 @@
+import pytest
+from pydantic import ValidationError
+
+from trueup.config import Settings
+
+REQUIRED = {"database_url": "postgresql+psycopg://u:p@h/db", "tick_token": "x" * 32}
+
+
+def test_production_refuses_private_targets():
+    with pytest.raises(ValidationError, match="allow_private_targets"):
+        Settings(environment="production", allow_private_targets=True, **REQUIRED)
+
+
+def test_tick_token_must_be_at_least_32_chars():
+    with pytest.raises(ValidationError, match="tick_token"):
+        Settings(**{**REQUIRED, "tick_token": "short"})
+
+
+def test_empty_optional_secret_is_none():
+    assert Settings(discord_webhook_url="", **REQUIRED).discord_webhook_url is None
+
+
+def test_plain_postgres_url_uses_psycopg_driver():
+    settings = Settings(**{**REQUIRED, "database_url": "postgresql://u:p@h/db?sslmode=require"})
+    assert settings.database_url.get_secret_value().startswith("postgresql+psycopg://u:p@h/db")
+
+
+def test_secrets_are_not_in_repr():
+    assert "x" * 32 not in repr(Settings(**REQUIRED))
