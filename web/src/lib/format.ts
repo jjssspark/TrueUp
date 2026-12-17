@@ -21,6 +21,10 @@ export function formatKst(iso: string, now: Date): string {
   return `${text.slice(5, 10).replace("-", ".")} ${time}`;
 }
 
+export function formatTime(iso: string): string {
+  return new Date(Date.parse(iso) + KST_OFFSET_MS).toISOString().slice(11, 16);
+}
+
 export function formatElapsed(from: string, now: Date): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - Date.parse(from)) / 60_000));
   const hours = Math.floor(minutes / 60);
@@ -45,9 +49,13 @@ export function checkValue({ kind, latest }: Check): string {
   return formatMs(latest.wakeMs ?? latest.latencyMs);
 }
 
-export function checkReason({ latest, isUnknownStreak }: Check): string {
+export function checkReason({ kind, latest, isUnknownStreak, incident }: Check): string {
   if (latest === null) return "아직 검사 안 함";
   if (isUnknownStreak) return `확인 불가 3번 연속. ${latest.reason}`;
+  if (kind === "json_rule" && incident?.evidence && latest.reason === incident.reason) {
+    const { name, expected, actual } = incident.evidence;
+    return `${name} 값이 ${actual} (기준: ${expected})`;
+  }
   if (latest.status !== "ok") return latest.reason;
   return latest.wakeMs === null ? "" : "자다 깨는 데 걸린 시간";
 }

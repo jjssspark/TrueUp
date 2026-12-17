@@ -33,6 +33,11 @@ export function buildSlots(data: StatusData, now: Date): string[] {
   );
 }
 
+export function nextSlot(data: StatusData, now: Date): string {
+  const base = Date.parse(data.currentSlotAt);
+  return toIso(base + (Math.floor((now.getTime() - base) / HOUR_MS) + 1) * HOUR_MS);
+}
+
 export function runStats(data: StatusData, slots: string[]): RunStats {
   const ran = new Set(resultSlots(data));
   const due = slots.filter((slot) => !isBeforeStart(slot, data));

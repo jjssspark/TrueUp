@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
+import { Roboto_Mono } from "next/font/google";
 import type { ReactNode } from "react";
+import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import "./globals.css";
+
+const mono = Roboto_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
   title: "TrueUp",
@@ -8,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ko">
+    <html lang="ko" className={mono.variable}>
       <body>{children}</body>
     </html>
   );

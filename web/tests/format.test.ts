@@ -41,6 +41,24 @@ test("검사 종류에 맞는 값을 고른다", () => {
   expect(checkValue(makeCheck({ latest: null }))).toBe("없음");
 });
 
+test("장애의 이유는 기호 대신 읽을 수 있는 기준으로 쓴다", () => {
+  const check = makeCheck({
+    kind: "json_rule",
+    latest: makeLatest({ status: "degraded", reason: "count 값이 1 (기준: gte 3)" }),
+    incident: {
+      severity: "degraded",
+      openedAt: "2026-12-17T12:18:00Z",
+      reason: "count 값이 1 (기준: gte 3)",
+      evidence: { name: "count", expected: "3 이상", actual: "1" },
+    },
+  });
+  expect(checkReason(check)).toBe("count 값이 1 (기준: 3 이상)");
+  expect(checkReason({ ...check, kind: "http" })).toBe("count 값이 1 (기준: gte 3)");
+  // 장애가 열린 뒤 확인 불가가 오면 지금 이유는 확인 불가 쪽이다
+  const unknown = makeLatest({ status: "unknown", reason: "한도" });
+  expect(checkReason({ ...check, kind: "json_rule", latest: unknown })).toBe("한도");
+});
+
 test("정상이면 이유를 비우고, 깨는 시간은 설명한다", () => {
   expect(checkReason(makeCheck())).toBe("");
   expect(checkReason(makeCheck({ latest: makeLatest({ wakeMs: 51_000 }) }))).toBe(

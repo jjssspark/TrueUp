@@ -23,6 +23,20 @@ export interface LogEvent {
   tone: Status | "neutral";
 }
 
+export interface CheckRow {
+  service: Service;
+  check: Check;
+}
+
+/** 나쁜 검사를 위로 올린다. 나머지는 등록한 순서 그대로다 */
+export function checkRows(view: StatusData): CheckRow[] {
+  const rank = ({ check }: CheckRow) =>
+    ({ down: 0, degraded: 1, unknown: 2, ok: 2 })[check.latest?.status ?? "ok"];
+  return view.services
+    .flatMap((service) => service.checks.map((check) => ({ service, check })))
+    .sort((a, b) => rank(a) - rank(b));
+}
+
 export function filterSite(data: StatusData, site: string | null): StatusData {
   const services = data.services.filter((service) => service.slug === site);
   return services.length === 0 ? data : { ...data, services };
