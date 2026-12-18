@@ -1,7 +1,8 @@
 name: tick
 on:
   schedule:
-    # 정각에는 예약이 몰려 밀리거나 빠지기 쉬워서 17분으로 잡았다
+    # 주로 cron-job.org가 매시 17분에 workflow_dispatch로 부른다 (docs/ADR.md 4번).
+    # 이 예약은 예비다. 같은 시간에 두 번 와도 두 번째는 검사 0개로 끝난다
     - cron: "17 * * * *"
   workflow_dispatch:
 permissions:
