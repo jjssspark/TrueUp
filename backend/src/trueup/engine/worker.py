@@ -12,6 +12,7 @@ from trueup.engine.queue import ClaimedJob, claim_job, finish_tick_if_done
 from trueup.engine.recorder import delete_old_records, record
 from trueup.models import Check
 from trueup.notify.discord import Sender, send_pending
+from trueup.notify.web import Refresher
 from trueup.probes.registry import ProbeDeps, run_probe
 
 logger = logging.getLogger(__name__)
@@ -28,11 +29,13 @@ class Worker:
         deps: ProbeDeps,
         sender: Sender | None,
         concurrency: int = 3,
+        refresher: Refresher | None = None,
     ):
         self._sessions = sessions
         self._deps = deps
         self._sender = sender
         self._concurrency = concurrency
+        self._refresher = refresher
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._is_running = False
@@ -137,3 +140,6 @@ class Worker:
             send_pending(session, self._sender, self._deps.now())
         self._in_transaction(lambda session: delete_old_records(session, self._deps.now()))
         self._in_transaction(lambda session: finish_tick_if_done(session, self._deps.now()))
+        # 먼저 부르면 이번 실행이 끝나지 않은 화면이 만들어진다
+        if self._refresher is not None:
+            self._refresher.refresh()

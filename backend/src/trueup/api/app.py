@@ -8,13 +8,14 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 from starlette.exceptions import HTTPException
 
-from trueup.api import ticks
+from trueup.api import status, ticks
 from trueup.api.responses import ApiError, fail, ok
 from trueup.config import Settings, get_settings
 from trueup.db import session_factory
 from trueup.engine.worker import Worker
 from trueup.logging import trace_id
 from trueup.notify.discord import DiscordSender
+from trueup.notify.web import Refresher, WebRefresher
 from trueup.probes.registry import ProbeDeps
 from trueup.probes.safe_http import SafeHttpClient
 
@@ -30,7 +31,13 @@ def build_worker(settings: Settings) -> Worker:
         github_token=token.get_secret_value() if token else None,
     )
     sender = DiscordSender(webhook.get_secret_value()) if webhook else None
-    return Worker(session_factory(), deps, sender)
+    return Worker(session_factory(), deps, sender, refresher=build_refresher(settings))
+
+
+def build_refresher(settings: Settings) -> Refresher | None:
+    if settings.web_url is None or settings.web_token is None:
+        return None
+    return WebRefresher(settings.web_url, settings.web_token.get_secret_value())
 
 
 def create_app(settings: Settings | None = None, worker: Worker | None = None) -> FastAPI:
@@ -40,6 +47,7 @@ def create_app(settings: Settings | None = None, worker: Worker | None = None) -
     app.state.settings = settings
     app.state.worker = worker or build_worker(settings)
     app.include_router(ticks.router)
+    app.include_router(status.router)
     app.add_api_route("/health", lambda: ok({"status": "ok"}), methods=["GET", "HEAD"])
     app.add_api_route("/ready", _ready, methods=["GET"])
     app.middleware("http")(_trace_and_log)

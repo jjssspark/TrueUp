@@ -5,6 +5,7 @@ os.environ.setdefault(
 )
 os.environ["ENVIRONMENT"] = "test"
 os.environ["TICK_TOKEN"] = "t" * 40
+os.environ["WEB_TOKEN"] = "w" * 40
 
 from pathlib import Path
 

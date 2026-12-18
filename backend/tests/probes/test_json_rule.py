@@ -68,3 +68,11 @@ def test_200_with_broken_body_is_down(body):
 def test_wrong_config_is_rejected(broken):
     with pytest.raises(ValidationError):
         parse_config("json_rule", {**CONFIG, **broken})
+
+
+def test_slow_answer_does_not_blame_a_rule_that_passed():
+    rules = [{"path": "plan", "op": "not_empty", "on_fail": "down"}]
+    deps, *_ = make_deps(reply(body={"plan": "1일차"}, ms=35_000))
+    outcome = run_probe("json_rule", {**CONFIG, "rules": rules}, deps)
+    assert outcome.status == Status.DEGRADED and "35.0초" in outcome.reason
+    assert outcome.observed is None

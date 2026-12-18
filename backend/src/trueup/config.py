@@ -13,9 +13,11 @@ class Settings(BaseSettings):
     tick_token: SecretStr = Field(min_length=32)
     discord_webhook_url: SecretStr | None = None
     github_token: SecretStr | None = None
+    web_url: str | None = None
+    web_token: SecretStr | None = Field(default=None, min_length=32)
     allow_private_targets: bool = False
 
-    @field_validator("discord_webhook_url", "github_token", mode="before")
+    @field_validator("discord_webhook_url", "github_token", "web_url", "web_token", mode="before")
     @classmethod
     def empty_is_none(cls, value):
         return value or None

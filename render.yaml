@@ -20,3 +20,7 @@ services:
         sync: false
       - key: GITHUB_TOKEN
         sync: false
+      - key: WEB_URL
+        sync: false
+      - key: WEB_TOKEN
+        sync: false

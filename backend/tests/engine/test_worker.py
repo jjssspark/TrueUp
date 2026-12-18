@@ -41,9 +41,9 @@ def now():
     return datetime.now(UTC)
 
 
-def make_worker(sessions, http, sender=None):
+def make_worker(sessions, http, sender=None, refresher=None):
     deps = ProbeDeps(http=http, sleep=lambda s: None, now=now)
-    return Worker(sessions, deps, sender)
+    return Worker(sessions, deps, sender, refresher=refresher)
 
 
 def seed(sessions, services=1, **kw):
@@ -207,3 +207,32 @@ def test_one_database_blip_loses_nothing(sessions, monkeypatch, name):
     assert worker.join(10)
     assert len(results(sessions)) == 4
     assert finished(sessions, tick_id)
+
+
+class FakeRefresher:
+    def __init__(self, action):
+        self.action = action
+
+    def refresh(self):
+        self.action()
+
+
+def test_worker_refreshes_after_the_tick_is_finished(sessions):
+    seed(sessions)
+    tick_id, seen = tick(sessions), []
+    refresher = FakeRefresher(lambda: seen.append(finished(sessions, tick_id)))
+    worker = make_worker(sessions, SlowHttp(0), refresher=refresher)
+    worker.start()
+    assert worker.join(10)
+    assert seen == [True]
+
+
+def test_worker_survives_a_broken_refresher(sessions):
+    worker = make_worker(sessions, SlowHttp(0), refresher=FakeRefresher(lambda: 1 / 0))
+    for count in (1, 2):
+        with sessions.begin() as db:
+            make_check(db, make_service(db, f"s{count}"), next_run_at=now())
+        tick(sessions)
+        worker.start()
+        assert worker.join(10)
+        assert len(results(sessions)) == count
